@@ -1,27 +1,20 @@
 package design_patterns_lab.models;
 
+import design_patterns_lab.services.Visitor;
+
 public abstract class Element {
-    protected Element parent;
-
-    public Element getParent() {
-        return parent;
-    }
-
-    public void setParent(Element parent) {
-        this.parent = parent;
-    }
-
     public abstract void print();
+    public abstract void accept(Visitor visitor);
 
     public void add(Element element) {
-        throw new UnsupportedOperationException("Nu se poate adăuga aici.");
+        throw new UnsupportedOperationException();
     }
 
     public void remove(Element element) {
-        throw new UnsupportedOperationException("Nu se poate șterge de aici.");
+        throw new UnsupportedOperationException();
     }
 
     public Element get(int index) {
-        throw new UnsupportedOperationException("Nu conține elemente.");
+        throw new UnsupportedOperationException();
     }
 }

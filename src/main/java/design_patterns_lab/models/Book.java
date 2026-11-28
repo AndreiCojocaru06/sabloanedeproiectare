@@ -1,5 +1,6 @@
 package design_patterns_lab.models;
 
+import design_patterns_lab.services.Visitor;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -15,7 +16,11 @@ public class Book extends Section {
     }
 
     public void addContent(Element element) {
-        super.add(element);
+        add(element);
+    }
+
+    public List<Author> getAuthors() {
+        return authors;
     }
 
     @Override
@@ -23,12 +28,20 @@ public class Book extends Section {
         System.out.println("Book: " + title);
         System.out.println();
         System.out.println("Authors:");
-        for (Author author : authors) {
-            author.print();
+        for (Author a : authors) {
+            a.print();
         }
         System.out.println();
-        for (Element element : children) {
-            element.print();
+        for (Element e : children) {
+            e.print();
+        }
+    }
+
+    @Override
+    public void accept(Visitor visitor) {
+        visitor.visitBook(this);
+        for (Element e : children) {
+            e.accept(visitor);
         }
     }
 }

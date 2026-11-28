@@ -1,5 +1,6 @@
 package design_patterns_lab.models;
 
+import design_patterns_lab.services.Visitor;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -11,20 +12,22 @@ public class Section extends Element {
         this.title = title;
     }
 
+    public String getTitle() {
+        return title;
+    }
+
+    public List<Element> getChildren() {
+        return children;
+    }
+
     @Override
     public void add(Element element) {
-        if (element.getParent() != null) {
-            throw new IllegalStateException("Elementul aparține deja altei secțiuni!");
-        }
-        element.setParent(this);
         children.add(element);
     }
 
     @Override
     public void remove(Element element) {
-        if (children.remove(element)) {
-            element.setParent(null);
-        }
+        children.remove(element);
     }
 
     @Override
@@ -35,8 +38,16 @@ public class Section extends Element {
     @Override
     public void print() {
         System.out.println(title);
-        for (Element element : children) {
-            element.print();
+        for (Element e : children) {
+            e.print();
+        }
+    }
+
+    @Override
+    public void accept(Visitor visitor) {
+        visitor.visitSection(this);
+        for (Element e : children) {
+            e.accept(visitor);
         }
     }
 }

@@ -1,5 +1,7 @@
 package design_patterns_lab.models;
 
+import design_patterns_lab.services.Visitor;
+
 public class ImageProxy extends Element {
     private final String url;
     private Image realImg;
@@ -8,7 +10,11 @@ public class ImageProxy extends Element {
         this.url = url;
     }
 
-    private Image loadImage() {
+    public String getUrl() {
+        return url;
+    }
+
+    public Image loadImage() {
         if (realImg == null) {
             realImg = new Image(url);
         }
@@ -18,5 +24,10 @@ public class ImageProxy extends Element {
     @Override
     public void print() {
         loadImage().print();
+    }
+
+    @Override
+    public void accept(Visitor visitor) {
+        visitor.visitImageProxy(this);
     }
 }

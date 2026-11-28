@@ -1,5 +1,6 @@
 package design_patterns_lab.models;
 
+import design_patterns_lab.services.Visitor;
 import java.util.concurrent.TimeUnit;
 
 public class Image extends Element {
@@ -14,8 +15,17 @@ public class Image extends Element {
         }
     }
 
+    public String getUrl() {
+        return url;
+    }
+
     @Override
     public void print() {
         System.out.println("Image with name: " + url);
+    }
+
+    @Override
+    public void accept(Visitor visitor) {
+        visitor.visitImage(this);
     }
 }

@@ -1,6 +1,7 @@
 package design_patterns_lab.models;
 
 import design_patterns_lab.services.AlignStrategy;
+import design_patterns_lab.services.Visitor;
 
 public class Paragraph extends Element {
     private final String text;
@@ -25,5 +26,10 @@ public class Paragraph extends Element {
         } else {
             System.out.println("Paragraph: " + text);
         }
+    }
+
+    @Override
+    public void accept(Visitor visitor) {
+        visitor.visitParagraph(this);
     }
 }
