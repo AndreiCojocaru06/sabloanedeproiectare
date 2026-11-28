@@ -2,9 +2,9 @@ package design_patterns_lab.controllers;
 
 import design_patterns_lab.commands.*;
 import design_patterns_lab.models.Book;
+import design_patterns_lab.observer.AllBooksSubject;
 import design_patterns_lab.persistence.CrudRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,14 +16,17 @@ public class BooksController {
     private final CrudRepository<Book, Integer> booksRepository;
     private final SynchronousCommandExecutor syncExecutor;
     private final AsynchronousCommandExecutor asyncExecutor;
+    private final AllBooksSubject allBooksSubject;
 
     @Autowired
     public BooksController(CrudRepository<Book, Integer> booksRepository,
                            SynchronousCommandExecutor syncExecutor,
-                           AsynchronousCommandExecutor asyncExecutor) {
+                           AsynchronousCommandExecutor asyncExecutor,
+                           AllBooksSubject allBooksSubject) {
         this.booksRepository = booksRepository;
         this.syncExecutor = syncExecutor;
         this.asyncExecutor = asyncExecutor;
+        this.allBooksSubject = allBooksSubject;
     }
 
     @GetMapping("/books")
@@ -45,18 +48,15 @@ public class BooksController {
     }
 
     @PostMapping("/books")
-    public ResponseEntity<?> createBook(@RequestBody Map<String, String> payload) {
+    public String createBook(@RequestBody Map<String, String> payload) {
         String title = payload.getOrDefault("title", "Untitled Book");
         Book book = new Book(title);
         CommandContext context = new CommandContext(booksRepository);
         Command<Book> command = new CreateBookCommand(context, book);
 
-        String requestId = asyncExecutor.submitCommand(command);
-        return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(Map.of(
-                        "requestId", requestId,
-                        "status", "ACCEPTED"
-                ));
+        Book savedBook = syncExecutor.executeCommand(command);
+        allBooksSubject.add(savedBook);
+        return "Book saved [" + savedBook.getId() + "] " + savedBook.getTitle();
     }
 
     @GetMapping("/books/requests/{requestId}")
