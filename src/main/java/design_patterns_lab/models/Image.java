@@ -1,10 +1,15 @@
 package design_patterns_lab.models;
 
 import design_patterns_lab.services.Visitor;
+import jakarta.persistence.Entity;
 import java.util.concurrent.TimeUnit;
 
-public class Image extends Element {
-    private final String url;
+@Entity
+public class Image extends BaseElement {
+    private String url;
+
+    public Image() {
+    }
 
     public Image(String url) {
         this.url = url;
@@ -17,6 +22,10 @@ public class Image extends Element {
 
     public String getUrl() {
         return url;
+    }
+
+    public void setUrl(String url) {
+        this.url = url;
     }
 
     @Override

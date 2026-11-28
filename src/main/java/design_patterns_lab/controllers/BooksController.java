@@ -2,7 +2,7 @@ package design_patterns_lab.controllers;
 
 import design_patterns_lab.commands.*;
 import design_patterns_lab.models.Book;
-import design_patterns_lab.services.BooksService;
+import design_patterns_lab.persistence.CrudRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,29 +13,29 @@ import java.util.Map;
 
 @RestController
 public class BooksController {
-    private final BooksService booksService;
+    private final CrudRepository<Book, Integer> booksRepository;
     private final SynchronousCommandExecutor syncExecutor;
     private final AsynchronousCommandExecutor asyncExecutor;
 
     @Autowired
-    public BooksController(BooksService booksService,
+    public BooksController(CrudRepository<Book, Integer> booksRepository,
                            SynchronousCommandExecutor syncExecutor,
                            AsynchronousCommandExecutor asyncExecutor) {
-        this.booksService = booksService;
+        this.booksRepository = booksRepository;
         this.syncExecutor = syncExecutor;
         this.asyncExecutor = asyncExecutor;
     }
 
     @GetMapping("/books")
     public List<Book> getAllBooks() {
-        CommandContext context = new CommandContext(booksService);
+        CommandContext context = new CommandContext(booksRepository);
         Command<List<Book>> command = new GetAllBooksCommand(context);
         return syncExecutor.executeCommand(command);
     }
 
     @GetMapping("/books/{id}")
     public ResponseEntity<Book> getBookById(@PathVariable int id) {
-        CommandContext context = new CommandContext(booksService);
+        CommandContext context = new CommandContext(booksRepository);
         Command<Book> command = new GetBookByIdCommand(context, id);
         Book book = syncExecutor.executeCommand(command);
         if (book == null) {
@@ -48,7 +48,7 @@ public class BooksController {
     public ResponseEntity<?> createBook(@RequestBody Map<String, String> payload) {
         String title = payload.getOrDefault("title", "Untitled Book");
         Book book = new Book(title);
-        CommandContext context = new CommandContext(booksService);
+        CommandContext context = new CommandContext(booksRepository);
         Command<Book> command = new CreateBookCommand(context, book);
 
         String requestId = asyncExecutor.submitCommand(command);
@@ -77,7 +77,7 @@ public class BooksController {
     public ResponseEntity<Book> updateBook(@PathVariable int id, @RequestBody Map<String, String> payload) {
         String title = payload.getOrDefault("title", "Updated Book");
         Book book = new Book(title);
-        CommandContext context = new CommandContext(booksService);
+        CommandContext context = new CommandContext(booksRepository);
         Command<Book> command = new UpdateBookCommand(context, id, book);
         Book updated = syncExecutor.executeCommand(command);
         if (updated == null) {
@@ -88,7 +88,7 @@ public class BooksController {
 
     @DeleteMapping({"/books/{id}", "/book/{id}"})
     public ResponseEntity<Void> deleteBook(@PathVariable int id) {
-        CommandContext context = new CommandContext(booksService);
+        CommandContext context = new CommandContext(booksRepository);
         Command<Boolean> command = new DeleteBookCommand(context, id);
         boolean deleted = syncExecutor.executeCommand(command);
         if (!deleted) {

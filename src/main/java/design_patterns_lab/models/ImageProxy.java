@@ -1,10 +1,18 @@
 package design_patterns_lab.models;
 
 import design_patterns_lab.services.Visitor;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Transient;
 
-public class ImageProxy extends Element {
-    private final String url;
-    private Image realImg;
+@Entity
+public class ImageProxy extends BaseElement {
+    private String url;
+
+    @Transient
+    private Image realImage;
+
+    public ImageProxy() {
+    }
 
     public ImageProxy(String url) {
         this.url = url;
@@ -14,11 +22,15 @@ public class ImageProxy extends Element {
         return url;
     }
 
-    public Image loadImage() {
-        if (realImg == null) {
-            realImg = new Image(url);
+    public void setUrl(String url) {
+        this.url = url;
+    }
+
+    private Image loadImage() {
+        if (realImage == null) {
+            realImage = new Image(url);
         }
-        return realImg;
+        return realImage;
     }
 
     @Override

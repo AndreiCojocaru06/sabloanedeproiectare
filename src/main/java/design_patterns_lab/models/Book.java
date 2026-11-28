@@ -1,11 +1,18 @@
 package design_patterns_lab.models;
 
-import design_patterns_lab.services.Visitor;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
 
+@Entity
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Book extends Section {
-    private final List<Author> authors = new ArrayList<>();
+    @ManyToMany(cascade = CascadeType.ALL)
+    private List<Author> authors = new ArrayList<>();
+
+    public Book() {
+    }
 
     public Book(String title) {
         super(title);
@@ -15,33 +22,29 @@ public class Book extends Section {
         authors.add(author);
     }
 
-    public void addContent(Element element) {
-        add(element);
-    }
-
     public List<Author> getAuthors() {
         return authors;
     }
 
+    public void setAuthors(List<Author> authors) {
+        this.authors = authors;
+    }
+
+    public void addContent(Element element) {
+        super.add(element);
+    }
+
     @Override
     public void print() {
-        System.out.println("Book: " + title);
+        System.out.println("Book: " + getTitle());
         System.out.println();
         System.out.println("Authors:");
         for (Author a : authors) {
             a.print();
         }
         System.out.println();
-        for (Element e : children) {
+        for (Element e : getChildren()) {
             e.print();
-        }
-    }
-
-    @Override
-    public void accept(Visitor visitor) {
-        visitor.visitBook(this);
-        for (Element e : children) {
-            e.accept(visitor);
         }
     }
 }

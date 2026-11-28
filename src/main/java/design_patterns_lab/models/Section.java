@@ -1,12 +1,19 @@
 package design_patterns_lab.models;
 
 import design_patterns_lab.services.Visitor;
+import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
 
-public class Section extends Element {
-    protected String title;
-    protected List<Element> children = new ArrayList<>();
+@Entity
+public class Section extends BaseElement {
+    private String title;
+
+    @OneToMany(targetEntity = BaseElement.class, cascade = CascadeType.ALL)
+    private List<Element> children = new ArrayList<>();
+
+    public Section() {
+    }
 
     public Section(String title) {
         this.title = title;
@@ -14,6 +21,10 @@ public class Section extends Element {
 
     public String getTitle() {
         return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 
     public List<Element> getChildren() {

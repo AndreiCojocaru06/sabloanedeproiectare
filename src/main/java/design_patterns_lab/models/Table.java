@@ -1,9 +1,15 @@
 package design_patterns_lab.models;
 
 import design_patterns_lab.services.Visitor;
+import jakarta.persistence.Entity;
 
-public class Table extends Element {
-    private final String title;
+@Entity
+@jakarta.persistence.Table(name = "book_table")
+public class Table extends BaseElement {
+    private String title;
+
+    public Table() {
+    }
 
     public Table(String title) {
         this.title = title;
@@ -11,6 +17,10 @@ public class Table extends Element {
 
     public String getTitle() {
         return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 
     @Override

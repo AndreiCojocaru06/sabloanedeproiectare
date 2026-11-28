@@ -2,10 +2,18 @@ package design_patterns_lab.models;
 
 import design_patterns_lab.services.AlignStrategy;
 import design_patterns_lab.services.Visitor;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Transient;
 
-public class Paragraph extends Element {
-    private final String text;
-    private AlignStrategy textAlignment;
+@Entity
+public class Paragraph extends BaseElement {
+    private String text;
+
+    @Transient
+    private AlignStrategy alignStrategy;
+
+    public Paragraph() {
+    }
 
     public Paragraph(String text) {
         this.text = text;
@@ -15,14 +23,18 @@ public class Paragraph extends Element {
         return text;
     }
 
-    public void setAlignStrategy(AlignStrategy textAlignment) {
-        this.textAlignment = textAlignment;
+    public void setText(String text) {
+        this.text = text;
+    }
+
+    public void setAlignStrategy(AlignStrategy alignStrategy) {
+        this.alignStrategy = alignStrategy;
     }
 
     @Override
     public void print() {
-        if (textAlignment != null) {
-            textAlignment.render(this);
+        if (alignStrategy != null) {
+            alignStrategy.render(this);
         } else {
             System.out.println("Paragraph: " + text);
         }
