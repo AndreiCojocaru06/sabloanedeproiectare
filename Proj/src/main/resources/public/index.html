@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Travel Itinerary Planner</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 1050px; margin: 20px auto; padding: 0 12px; color: #222; }
+  h1 { margin-bottom: 4px; }
+  .grid { display: grid; grid-template-columns: 300px 1fr; gap: 20px; }
+  section { border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; }
+  input { width: 100%; box-sizing: border-box; margin: 3px 0 8px; padding: 6px; }
+  button { cursor: pointer; margin: 2px; padding: 3px 8px; }
+  ul { padding-left: 20px; }
+  ul.tree, ul.tree ul { list-style: none; }
+  li { margin: 4px 0; }
+  small { color: #666; }
+  pre { background: #f5f5f5; padding: 8px; border-radius: 6px; white-space: pre-wrap; }
+  #events { max-height: 140px; overflow-y: auto; font-size: 13px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>✈️ Travel Itinerary Planner</h1>
+<small>Trip → Day → Stop → Note / Photo / Expense / Duration</small>
+
+<div class="grid">
+  <section>
+    <h2>New trip</h2>
+    <input id="t-title" placeholder="Title (e.g. Rome 2027)">
+    <input id="t-dest" placeholder="Destination">
+    <label>Start <input id="t-start" type="date"></label>
+    <label>End <input id="t-end" type="date"></label>
+    <button onclick="addTrip()">Add trip</button>
+    <h2>Trips</h2>
+    <ul id="trips"></ul>
+  </section>
+
+  <section>
+    <div id="tree"><i>Select a trip from the list.</i></div>
+    <pre id="summary"></pre>
+  </section>
+</div>
+
+<h3>Live events (Server-Sent Events)</h3>
+<ul id="events"></ul>
+
+<script>
+let currentTripId = null;
+
+const val = id => document.getElementById(id).value.trim();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(method, url, body, quiet) {
+  const res = await fetch(url, {
+    method,
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  if (!res.ok) {
+    if (!quiet) alert('Request failed: HTTP ' + res.status);
+    throw new Error('HTTP ' + res.status);
+  }
+  const type = res.headers.get('content-type') || '';
+  return type.includes('json') ? res.json() : res.text();
+}
+
+/* ---------- trips ---------- */
+async function loadTrips() {
+  const trips = await api('GET', '/trips');
+  document.getElementById('trips').innerHTML = trips.map(t =>
+    `<li><a href="#" onclick="selectTrip(${t.id}); return false">${esc(t.title)}</a>
+     <small>${esc(t.destination)}</small>
+     <button title="Delete" onclick="deleteTrip(${t.id})">🗑</button></li>`).join('') || '<li><i>No trips yet</i></li>';
+}
+
+async function addTrip() {
+  const body = { title: val('t-title'), destination: val('t-dest'),
+                 startDate: val('t-start') || null, endDate: val('t-end') || null };
+  if (!body.title) { alert('Title is required'); return; }
+  const trip = await api('POST', '/trips', body);
+  await loadTrips();
+  await selectTrip(trip.id);
+}
+
+async function deleteTrip(id) {
+  if (!confirm('Delete this trip and everything in it?')) return;
+  await api('DELETE', '/trips/' + id);
+  if (currentTripId === id) {
+    currentTripId = null;
+    document.getElementById('tree').innerHTML = '<i>Select a trip from the list.</i>';
+    document.getElementById('summary').textContent = '';
+  }
+  await loadTrips();
+}
+
+async function selectTrip(id) {
+  if (id !== currentTripId) document.getElementById('summary').textContent = '';
+  currentTripId = id;
+  const trip = await api('GET', '/trips/' + id, undefined, true);
+  document.getElementById('tree').innerHTML = renderTree(trip);
+}
+
+const refresh = () => selectTrip(currentTripId);
+
+/* ---------- add day / stop / details ---------- */
+async function addDay(tripId) {
+  const date = prompt('Date (YYYY-MM-DD) - leave empty to use the next date automatically');
+  if (date === null) return;
+  await api('POST', `/trips/${tripId}/days`, { date: date || null });
+  await refresh();
+}
+
+async function addStop(dayId) {
+  const name = prompt('Stop name');
+  if (!name) return;
+  const location = prompt('Location / address') || '';
+  await api('POST', `/days/${dayId}/stops`, { name, location });
+  await refresh();
+}
+
+async function addNote(stopId) {
+  const content = prompt('Note');
+  if (!content) return;
+  await api('POST', `/stops/${stopId}/notes`, { content });
+  await refresh();
+}
+
+async function addPhoto(stopId) {
+  const url = prompt('Photo URL');
+  if (!url) return;
+  const caption = prompt('Caption') || '';
+  await api('POST', `/stops/${stopId}/photos`, { url, caption });
+  await refresh();
+}
+
+async function addExpense(stopId) {
+  const amount = parseFloat(prompt('Amount ($)'));
+  if (isNaN(amount)) return;
+  const category = prompt('Category (food, tickets, transport...)') || '';
+  await api('POST', `/stops/${stopId}/expenses`, { amount, category });
+  await refresh();
+}
+
+async function addDuration(stopId) {
+  const minutes = parseInt(prompt('Duration (minutes)'), 10);
+  if (isNaN(minutes)) return;
+  await api('POST', `/stops/${stopId}/durations`, { minutes });
+  await refresh();
+}
+
+/* ---------- view / summary ---------- */
+async function showSummary(kind, id) {
+  const s = await api('GET', `/${kind}/${id}/summary`);
+  document.getElementById('summary').textContent = JSON.stringify(s, null, 2);
+}
+
+async function showRender(id) {
+  document.getElementById('summary').textContent = await api('GET', `/trips/${id}/render`);
+}
+
+async function sortStops(dayId, mode) {
+  const stops = await api('GET', `/days/${dayId}/stops?sort=${mode}`);
+  document.getElementById('stops-' + dayId).innerHTML = renderStops(stops);
+}
+
+/* ---------- rendering ---------- */
+function renderDetail(d) {
+  switch (d.type) {
+    case 'note': return `📝 ${esc(d.content)}`;
+    case 'photo': return /^https?:/.test(d.url)
+        ? `🖼️ <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.caption || d.url)}</a>`
+        : `🖼️ ${esc(d.caption || d.url)}`;
+    case 'expense': return `💵 $${Number(d.amount).toFixed(2)} <small>${esc(d.category)}</small>`;
+    case 'duration': return `⏱️ ${d.minutes} min`;
+    default: return esc(JSON.stringify(d));
+  }
+}
+
+function renderStops(stops) {
+  return stops.map(s => `
+    <li>📍 <b>${esc(s.name)}</b> <small>${esc(s.location)} · $${Number(s.totalCost).toFixed(2)} · ${s.totalMinutes} min</small>
+      <button onclick="addNote(${s.id})">+ Note</button>
+      <button onclick="addPhoto(${s.id})">+ Photo</button>
+      <button onclick="addExpense(${s.id})">+ $</button>
+      <button onclick="addDuration(${s.id})">+ mins</button>
+      <ul>${s.details.map(d => `<li>${renderDetail(d)}</li>`).join('')}</ul>
+    </li>`).join('');
+}
+
+function renderTree(t) {
+  let h = `<h2>${esc(t.title)} <small>${esc(t.destination)} · ${t.startDate || ''} → ${t.endDate || ''}</small></h2>
+    <button onclick="addDay(${t.id})">+ Day</button>
+    <button onclick="showSummary('trips', ${t.id})">Trip summary</button>
+    <button onclick="showRender(${t.id})">Text view</button>
+    <ul class="tree">`;
+  for (const d of t.days) {
+    h += `<li>📅 <b>Day ${d.dayNumber}</b> <small>${d.dayDate || ''}</small>
+      <button onclick="addStop(${d.id})">+ Stop</button>
+      <button onclick="showSummary('days', ${d.id})">Summary</button>
+      <select onchange="sortStops(${d.id}, this.value)">
+        <option value="order">sort: order added</option>
+        <option value="cost">sort: cost</option>
+        <option value="duration">sort: duration</option>
+        <option value="name">sort: name</option>
+      </select>
+      <ul id="stops-${d.id}">${renderStops(d.stops)}</ul></li>`;
+  }
+  return h + '</ul>';
+}
+
+/* ---------- Server-Sent Events (Observer) ---------- */
+const source = new EventSource('/trips-sse');
+source.onmessage = async (e) => {
+  const ev = JSON.parse(e.data);
+  const li = document.createElement('li');
+  li.textContent = new Date().toLocaleTimeString() + ' - ' + ev.type + ': ' + ev.message;
+  document.getElementById('events').prepend(li);
+  await loadTrips();
+  if (currentTripId !== null) { try { await refresh(); } catch (err) { /* trip was deleted */ } }
+};
+
+loadTrips();
+</script>
+</body>
+</html>

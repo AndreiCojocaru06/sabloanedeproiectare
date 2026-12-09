@@ -1,0 +1,151 @@
+=====================================================================
+ INDIVIDUAL PROJECT - Design Patterns
+ Travel Itinerary Planner
+=====================================================================
+
+1. DESCRIPTION
+---------------------------------------------------------------------
+Travel Itinerary Planner is a RESTful web application for planning
+trips. A user creates a Trip, splits it into Days, and fills each Day
+with Stops (places to visit). Every Stop can carry extra details:
+notes, photos, an expense (in $) and a planned duration (in minutes).
+
+The data is a tree structure, the same idea as the "Book" project
+(Book -> Section -> Paragraph/Image/Table):
+
+    Trip
+     +-- Day
+          +-- Stop
+               +-- Note
+               +-- Photo
+               +-- Expense ($)
+               +-- Duration (mins)
+
+Main functionality (as required):
+  - ADD      : add trips, days, stops, and stop details (note, photo,
+               expense, duration)
+  - VIEW     : view the whole tree of a trip (Trip -> Days -> Stops
+               -> details), or any sub-tree
+  - SUMMARY  : statistics for a trip or a day: number of days, stops,
+               notes, photos; total cost ($); total duration (mins);
+               average cost per day; most expensive stop, etc.
+
+
+2. TECHNOLOGIES
+---------------------------------------------------------------------
+  - Java + Spring Boot (REST API), Gradle
+  - Spring Data JPA + H2 database (file mode)
+  - Lombok
+  - Simple web interface: one static HTML + JS page (fetch API),
+    served from /resources/public (minimal effort on UI)
+  - Git + GitHub, one branch per feature
+
+
+3. DOMAIN MODEL (tree structure)
+---------------------------------------------------------------------
+  TripElement (abstract base entity, JPA inheritance)  <<Composite>>
+     - id
+     - accept(Visitor)
+     |
+     +-- Trip      : title, destination, startDate, endDate
+     |                children: List<Day>
+     +-- Day       : dayNumber, date
+     |                children: List<Stop>
+     +-- Stop      : name, location, children: List<StopDetail>
+     +-- StopDetail (leaf)
+            +-- Note     : text
+            +-- Photo    : url, caption
+            +-- Expense  : amount ($), category
+            +-- Duration : minutes
+
+
+4. DESIGN PATTERNS USED
+---------------------------------------------------------------------
+  Pattern                 Where
+  ----------------------  ------------------------------------------
+  Composite               Trip/Day/Stop/Details tree structure
+  Visitor                 SummaryVisitor (counts, total cost, total
+                          duration), RenderTreeVisitor (view)
+  Strategy                Different summary/sorting strategies, e.g.
+                          sort stops by cost or by duration; cost
+                          formatting
+  Command                 Each REST operation (AddTrip, AddDay,
+                          AddStop, AddNote, ... GetSummary) is a
+                          Command executed by a CommandExecutor
+  Chain of Responsibility RequestLoggingFilter (logs each request)
+  Dependency Injection    Spring @Component / @Autowired for services,
+                          repositories, command context
+  Observer                Server-Sent Events: the web page is
+                          notified live when a new stop/expense is
+                          added
+  Adapter                 Store<T> interface + JpaStore adapting the
+                          Spring Data JPA repositories
+  Proxy (optional)        Lazy loading of photos (PhotoProxy)
+
+
+5. REST API (planned)
+---------------------------------------------------------------------
+  POST   /trips                          add a trip
+  GET    /trips                          list trips
+  GET    /trips/{id}                     view full trip tree
+  POST   /trips/{id}/days                add a day
+  POST   /days/{id}/stops                add a stop
+  POST   /stops/{id}/notes               add a note
+  POST   /stops/{id}/photos              add a photo
+  POST   /stops/{id}/expenses            add an expense
+  POST   /stops/{id}/durations           add a duration (mins)
+  GET    /trips/{id}/render              text view of the tree
+  GET    /days/{id}/stops?sort=cost      stops ordered with a Strategy
+  GET    /trips/{id}/summary             trip summary
+  GET    /days/{id}/summary              day summary
+  DELETE /trips/{id}                     delete a trip (optional)
+  GET    /trips-sse                      live events (Observer / SSE)
+
+
+6. EXPECTED SUMMARY OUTPUT (example)
+---------------------------------------------------------------------
+  Trip Summary: "Rome 2027"
+  *** Number of days: 3
+  *** Number of stops: 8
+  *** Number of notes: 5
+  *** Number of photos: 12
+  *** Total cost: $430.00
+  *** Total duration: 960 mins
+
+
+7. GIT WORKFLOW (same style as the Book project)
+---------------------------------------------------------------------
+  main branch = stable code. One branch per feature, small and
+  descriptive commits, merge into main when the feature is done.
+
+  feature/project-setup       Spring Boot + Gradle + H2 skeleton
+  feature/domain-model        Composite model (Trip/Day/Stop/details)
+  feature/persistence         JPA repositories + Store (Adapter)
+  feature/observer-sse        Observer + Server-Sent Events
+  feature/strategy-sorting    Strategy: sort stops by cost/duration/name
+  feature/rest-add            "add" endpoints + Command pattern
+  feature/rest-view           "view" endpoints (tree + text rendering)
+  feature/summary-visitor     "summary" with Visitor
+  feature/request-logging     Filter (Chain of Responsibility)
+  feature/web-ui              simple HTML/JS interface
+  docs/readme                 README
+
+
+8. PLANNED PROJECT STRUCTURE
+---------------------------------------------------------------------
+  Proj/
+   +-- project_description.txt
+   +-- build.gradle
+   +-- src/main/java/ro/uvt/travel/
+   |     +-- models/        (TripElement, Trip, Day, Stop, Note, ...)
+   |     +-- visitors/      (Visitor, SummaryVisitor, RenderVisitor)
+   |     +-- strategies/    (sorting / summary strategies)
+   |     +-- commands/      (Command, CommandContext, Add*Command, ...)
+   |     +-- persistence/   (repositories, Store, JpaStore adapter)
+   |     +-- controllers/   (TripsController, TripsSseController)
+   |     +-- observers/     (Observer, Subject, SseObserver)
+   |     +-- filters/       (RequestLoggingFilter)
+   |     +-- TravelPlannerApplication.java
+   +-- src/main/resources/
+         +-- application.properties
+         +-- public/index.html
